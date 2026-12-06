@@ -82,6 +82,7 @@ The tests use fake transports. As a one-off check on 2026-11-05 (not part of CI,
 - A role that disappears and reappears is not reported twice; it stays in state until it ages out of the retention window.
 - One request per source per run, with no rate limiting; retries are opt-in (`--max-attempts`) and only for transient failures. Boards whose response exceeds the cap (5 MB by default) are skipped until you raise `--max-bytes`. Schedule it politely (for example daily).
 - Only these three providers; adding one means a parser plus a URL template.
+- Source names are trimmed before validation: `"Board"` and `" Board "` count as the same name and a config containing both is rejected as a duplicate (earlier versions accepted both and one result overwrote the other).
 
 ## Layout
 
@@ -94,4 +95,3 @@ The tests use fake transports. As a one-off check on 2026-11-05 (not part of CI,
 - `tests/`: no network
 
 Apache-2.0. AI-assisted, human-reviewed.
-- Source names are trimmed before validation: `"Board"` and `" Board "` count as the same name and a config containing both is rejected as a duplicate (earlier versions accepted both and one result overwrote the other).
