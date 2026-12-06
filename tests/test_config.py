@@ -33,12 +33,18 @@ def test_valid_config() -> None:
         {"source": [src(token="")]},
         {"source": [src(token=7)]},
         {"source": [src(), src()]},
+        {"source": [src(name="Board"), src(name=" Board ")]},
         {"source": [src(name=str(i)) for i in range(51)]},
     ],
 )
 def test_invalid_configs_are_rejected(data: dict[str, object]) -> None:
     with pytest.raises(ConfigError):
         parse_config(data)
+
+
+def test_names_are_stored_stripped() -> None:
+    sources = parse_config({"source": [src(name="  Board "), src(name="Board 2")]})
+    assert [s.name for s in sources] == ["Board", "Board 2"]
 
 
 def test_load_config_errors_do_not_echo_content(tmp_path: Path) -> None:
