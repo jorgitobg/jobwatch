@@ -41,7 +41,8 @@ def parse_config(data: Mapping[str, object]) -> tuple[Source, ...]:
         if unknown:
             raise ConfigError(f"source #{index} has unknown keys: {', '.join(unknown)}")
         name, kind, token = table.get("name"), table.get("kind"), table.get("token")
-        if not isinstance(name, str) or not name.strip() or len(name) > 80:
+        name = name.strip() if isinstance(name, str) else name
+        if not isinstance(name, str) or not name or len(name) > 80:
             raise ConfigError(f"source #{index} needs a name of 1-80 characters")
         if kind not in KINDS:
             raise ConfigError(f"source #{index} kind must be one of {', '.join(KINDS)}")
@@ -50,7 +51,7 @@ def parse_config(data: Mapping[str, object]) -> tuple[Source, ...]:
         if name in seen:
             raise ConfigError(f"duplicate source name: {name}")
         seen.add(name)
-        sources.append(Source(name.strip(), kind, token))
+        sources.append(Source(name, kind, token))
     return tuple(sources)
 
 

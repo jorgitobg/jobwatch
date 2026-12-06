@@ -94,3 +94,4 @@ The tests use fake transports. As a one-off check on 2026-11-05 (not part of CI,
 - `tests/`: no network
 
 Apache-2.0. AI-assisted, human-reviewed.
+- Source names are trimmed before validation: `"Board"` and `" Board "` count as the same name and a config containing both is rejected as a duplicate (earlier versions accepted both and one result overwrote the other).
