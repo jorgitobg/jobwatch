@@ -36,7 +36,10 @@ def _identifier(value: object) -> str:
 
 def _http_url(value: object) -> str:
     url = _text(value)
-    parsed = urlparse(url)
+    try:
+        parsed = urlparse(url)
+    except ValueError:  # e.g. unbalanced IPv6 brackets
+        return ""
     return url if parsed.scheme in ("http", "https") and parsed.netloc else ""
 
 
