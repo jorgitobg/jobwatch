@@ -95,3 +95,25 @@ def test_exhausted_retries_do_not_touch_existing_state(
     report = run_once((A,), transport, state, date(2026, 11, 2))
     assert report.answered == 0 and len(calls) == 3
     assert state.read_bytes() == before
+
+
+def test_more_live_roles_than_the_retention_limit_are_not_reported_again(tmp_path: Path) -> None:
+    path = tmp_path / "s.json"
+    board = FakeTransport({"greenhouse": gh(*range(5001))})
+    run_once((A,), board, path, date(2026, 11, 1))
+    for day in (2, 3):
+        assert run_once((A,), board, path, date(2026, 11, day)).new == ()
+
+
+def test_a_failed_large_source_is_not_evicted_by_a_large_healthy_one(tmp_path: Path) -> None:
+    path = tmp_path / "s.json"
+    b_roles = lv(*(f"b{i}" for i in range(5001)))
+    healthy = gh(*range(10))
+    run_once(
+        (A, B), FakeTransport({"greenhouse": healthy, "lever": b_roles}), path, date(2026, 11, 1)
+    )
+    churned = gh(*range(10_000, 15_001))
+    down = FakeTransport({"greenhouse": churned, "lever": FetchError("http status 503")})
+    run_once((A, B), down, path, date(2026, 11, 2))
+    up = FakeTransport({"greenhouse": churned, "lever": b_roles})
+    assert run_once((A, B), up, path, date(2026, 11, 3)).new == ()

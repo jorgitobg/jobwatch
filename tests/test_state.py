@@ -68,3 +68,10 @@ def test_failed_write_leaves_the_old_file_intact(
     monkeypatch.undo()
     assert load_state(path)[0].seen == {"keep": "2026-11-01"}
     assert [p.name for p in tmp_path.iterdir()] == ["s.json"]
+
+
+def test_limit_applies_only_to_ids_that_are_not_protected() -> None:
+    state = State({"live1": "2026-01-01", "live2": "2026-01-01", "gone-old": "2026-02-01",
+                   "gone-new": "2026-03-01"})  # fmt: skip
+    state.prune(limit=1, protected={"live1", "live2"})
+    assert set(state.seen) == {"live1", "live2", "gone-new"}
