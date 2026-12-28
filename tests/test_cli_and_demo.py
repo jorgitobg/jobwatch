@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -174,3 +176,38 @@ def test_over_cap_response_fails_without_retry(
     assert main([*setup(tmp_path), "--max-bytes", "11", "--max-attempts", "3"]) == 3
     assert len(calls) == 1  # exactly at the cap is accepted; the body is not a board, so no answer
     assert "response too large" not in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("flags", [[], ["--json"]])
+def test_lone_surrogates_never_break_output(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, flags: list[str]
+) -> None:
+    hostile = {
+        "id": "l-\ud800",
+        "text": "Engineer \udfff",
+        "workplaceType": "remote",
+        "categories": {"location": "Europe \udc80"},
+        "hostedUrl": "https://x.test/\ud800",
+    }
+    args = [*setup(tmp_path), *flags]
+    (tmp_path / "s.toml").write_text(TOML.replace("greenhouse", "lever"), encoding="utf-8")
+    assert main(args, FakeTransport({"lever": []})) == 0
+    raw = io.BytesIO()
+    stdout = io.TextIOWrapper(raw, encoding="utf-8")
+    monkeypatch.setattr(sys, "stdout", stdout)
+
+    assert main(args, FakeTransport({"lever": [hostile]})) == 0
+
+    stdout.flush()
+    out = raw.getvalue().decode("utf-8")
+    if flags:
+        [job] = json.loads(out)["new"]
+        assert job["title"] == "Engineer \ufffd"
+        assert job["location"] == "Europe \ufffd"
+        assert job["url"] == ""
+        assert job["id"] == "lever:a:l-\\ud800"
+    else:
+        assert "Engineer \ufffd" in out and "Europe \ufffd" in out
+        assert "no valid link" in out
+    state = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
+    assert list(state["seen"]) == ["lever:a:l-\\ud800"]

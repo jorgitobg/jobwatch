@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from typing import cast
 from urllib.parse import urlparse
@@ -15,6 +16,9 @@ URLS: dict[Kind, str] = {
     "lever": "https://api.lever.co/v0/postings/{token}?mode=json",
 }
 
+# JSON may carry unpaired surrogates, which cannot be encoded to UTF-8 when printed.
+_SURROGATE = re.compile("[\ud800-\udfff]")
+
 
 def _dict(value: object) -> dict[str, object]:
     return cast(dict[str, object], value) if isinstance(value, dict) else {}
@@ -25,17 +29,20 @@ def _list(value: object) -> list[object]:
 
 
 def _text(value: object, default: str = "") -> str:
-    return value.strip() if isinstance(value, str) else default
+    return _SURROGATE.sub("\ufffd", value.strip()) if isinstance(value, str) else default
 
 
 def _identifier(value: object) -> str:
     if isinstance(value, bool) or not isinstance(value, str | int):
         return ""
-    return str(value).strip()
+    # Escaped, not replaced, so that distinct ids stay distinct.
+    return str(value).strip().encode("utf-8", "backslashreplace").decode("utf-8")
 
 
 def _http_url(value: object) -> str:
     url = _text(value)
+    if isinstance(value, str) and _SURROGATE.search(value):
+        return ""  # a repaired URL would point somewhere else
     try:
         parsed = urlparse(url)
     except ValueError:  # e.g. unbalanced IPv6 brackets
