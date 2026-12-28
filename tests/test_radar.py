@@ -9,6 +9,7 @@ import pytest
 
 from jobwatch.config import Source
 from jobwatch.radar import run_once
+from jobwatch.state import State, load_state, save_state
 from jobwatch.transport import FetchError, HttpTransport
 from tests.helpers import FakeTransport
 
@@ -95,3 +96,39 @@ def test_exhausted_retries_do_not_touch_existing_state(
     report = run_once((A,), transport, state, date(2026, 11, 2))
     assert report.answered == 0 and len(calls) == 3
     assert state.read_bytes() == before
+
+
+def test_more_live_roles_than_the_retention_limit_are_not_reported_again(tmp_path: Path) -> None:
+    path = tmp_path / "s.json"
+    board = FakeTransport({"greenhouse": gh(*range(5001))})
+    run_once((A,), board, path, date(2026, 11, 1))
+    for day in (2, 3):
+        assert run_once((A,), board, path, date(2026, 11, day)).new == ()
+
+
+def test_a_failed_large_source_is_not_evicted_by_a_large_healthy_one(tmp_path: Path) -> None:
+    path = tmp_path / "s.json"
+    b_roles = lv(*(f"b{i}" for i in range(5001)))
+    healthy = gh(*range(10))
+    run_once(
+        (A, B), FakeTransport({"greenhouse": healthy, "lever": b_roles}), path, date(2026, 11, 1)
+    )
+    churned = gh(*range(10_000, 15_001))
+    down = FakeTransport({"greenhouse": churned, "lever": FetchError("http status 503")})
+    run_once((A, B), down, path, date(2026, 11, 2))
+    up = FakeTransport({"greenhouse": churned, "lever": b_roles})
+    assert run_once((A, B), up, path, date(2026, 11, 3)).new == ()
+
+
+def test_only_the_failed_source_protects_its_absent_ids(tmp_path: Path) -> None:
+    path = tmp_path / "s.json"
+    healthy = Source("H", "greenhouse", "acme-2")
+    down = Source("D", "lever", "acme")
+    old = {f"greenhouse:acme-2:old{i}": "2026-01-01" for i in range(5001)}
+    kept = {"lever:acme:x": "2025-01-01"}
+    save_state(path, State({**old, **kept}, {"H", "D"}))
+    transport = FakeTransport({"greenhouse": gh(1), "lever": FetchError("http status 503")})
+    run_once((healthy, down), transport, path, date(2026, 11, 1))
+    seen = load_state(path)[0].seen
+    assert "lever:acme:x" in seen
+    assert sum(job_id in old for job_id in seen) == 5000

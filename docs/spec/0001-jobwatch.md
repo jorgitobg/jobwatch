@@ -21,7 +21,7 @@
 ### US5: Durable state
 - Given a crash or failed write, then the previous state file is intact and no temp files remain.
 - Given an unreadable or invalid state file, then it is moved to `<name>.corrupt` and a baseline is re-recorded, with a warning.
-- Given more than 5000 ids, then the most recently seen are kept.
+- Given more than 5000 ids, then every id listed in this run or belonging to a source that failed in this run is kept, and of the remaining ids the 5000 most recently seen are kept.
 
 ### US6: Safe output
 - Given hostile titles or links, then Markdown is escaped, control characters stripped, length capped, and non-`https` links replaced by "no valid link".

@@ -34,11 +34,17 @@ def scan(
     return results, errors
 
 
-def update(state: State, results: dict[str, list[Job]], today: date) -> tuple[list[Job], list[str]]:
+def update(
+    state: State,
+    results: dict[str, list[Job]],
+    today: date,
+    unanswered: tuple[Source, ...] = (),
+) -> tuple[list[Job], list[str]]:
     """Apply one scan to the state. Returns (new jobs, sources baselined this run).
 
     A source is only allowed to report "new" roles after it has been scanned successfully once.
     Otherwise a source that was down during the first run would flood the next report.
+    Ids listed in this scan, and ids of ``unanswered`` sources, are never pruned.
     """
     stamp = today_iso(today)
     new: list[Job] = []
@@ -52,7 +58,10 @@ def update(state: State, results: dict[str, list[Job]], today: date) -> tuple[li
         if first_time:
             state.baselined.add(name)
             baselined.append(name)
-    state.prune()
+    prefixes = tuple(f"{src.kind}:{src.token}:" for src in unanswered)
+    protected = {job.id for jobs in results.values() for job in jobs}
+    protected.update(job_id for job_id in state.seen if job_id.startswith(prefixes))
+    state.prune(protected=protected)
     new.sort(key=lambda j: (j.company.lower(), j.title.lower(), j.id))
     return new, baselined
 
@@ -64,7 +73,8 @@ def run_once(
     results, errors = scan(sources, transport)
     if warning:
         errors.insert(0, warning)
-    new, baselined = update(state, results, today)
+    unanswered = tuple(src for src in sources if src.name not in results)
+    new, baselined = update(state, results, today, unanswered)
     if results:
         save_state(state_path, state)
     total = sum(len(jobs) for jobs in results.values())

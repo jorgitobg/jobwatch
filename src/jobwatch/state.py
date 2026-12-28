@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import tempfile
+from collections.abc import Set
 from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
@@ -19,12 +20,17 @@ class State:
     seen: dict[str, str] = field(default_factory=lambda: dict[str, str]())
     baselined: set[str] = field(default_factory=lambda: set[str]())
 
-    def prune(self, limit: int = MAX_SEEN) -> None:
-        """Keep the most recently seen ids (ties broken by id so the result is deterministic)."""
-        if len(self.seen) <= limit:
+    def prune(self, limit: int = MAX_SEEN, protected: Set[str] = frozenset()) -> None:
+        """Keep every protected id, plus the ``limit`` most recently seen of the others.
+
+        Ties are broken by id so the result is deterministic.
+        """
+        others = [kv for kv in self.seen.items() if kv[0] not in protected]
+        if len(others) <= limit:
             return
-        keep = sorted(self.seen.items(), key=lambda kv: (kv[1], kv[0]), reverse=True)[:limit]
-        self.seen = dict(keep)
+        others.sort(key=lambda kv: (kv[1], kv[0]), reverse=True)
+        for job_id, _ in others[limit:]:
+            del self.seen[job_id]
 
 
 def _decode(raw: object) -> State | None:
