@@ -66,3 +66,10 @@ def test_fetch_source_rejects_non_json_without_echoing_it() -> None:
     with pytest.raises(FetchError) as info:
         fetch_source(GH, transport)
     assert "SECRET" not in str(info.value)
+
+
+@pytest.mark.parametrize("url", ["http://[", "https://[::1", "https://a]b/x"])
+def test_unparsable_url_is_emptied_and_the_job_is_kept(url: str) -> None:
+    payload = [{"id": "1", "text": "Engineer", "workplaceType": "remote", "hostedUrl": url}]
+    jobs = parse_lever(LV, payload)
+    assert [(j.id, j.url) for j in jobs] == [("lever:l:1", "")]
