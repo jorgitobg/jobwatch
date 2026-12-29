@@ -211,3 +211,23 @@ def test_lone_surrogates_never_break_output(
         assert "no valid link" in out
     state = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
     assert list(state["seen"]) == ["lever:a:l-\\ud800"]
+
+
+@pytest.mark.parametrize(("flags", "listed"), [([], 30), (["--limit", "5"], 5)])
+def test_limit_flag_controls_how_many_new_roles_are_listed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], flags: list[str], listed: int
+) -> None:
+    args = [*setup(tmp_path), *flags]
+    many = {"jobs": [{**JOBS["jobs"][0], "id": i} for i in range(30)]}
+    assert main(args, FakeTransport({"greenhouse": {"jobs": []}})) == 0
+    capsys.readouterr()
+    assert main(args, FakeTransport({"greenhouse": many})) == 0
+    out = capsys.readouterr().out
+    assert "New remote roles (30)" in out and out.count("- **") == listed
+
+
+@pytest.mark.parametrize("value", ["-1", "abc", "1.5"])
+def test_limit_flag_is_validated(tmp_path: Path, value: str) -> None:
+    with pytest.raises(SystemExit) as info:
+        main([*setup(tmp_path), "--limit", value], FakeTransport({}))
+    assert info.value.code == 2
