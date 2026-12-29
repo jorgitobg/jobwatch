@@ -9,7 +9,6 @@ from urllib.parse import urlparse
 from jobwatch.model import Job
 from jobwatch.radar import Report
 
-MAX_SHOWN = 12
 _MARKDOWN = re.compile(r"([\\`*_{}\[\]()<>#+!|~&])")
 
 
@@ -46,16 +45,25 @@ def _line(job: Job) -> str:
     return f"- **{escape(job.company)}** \u2014 {escape(job.title)}\n  {where} \u00b7 {tail}"
 
 
-def render_markdown(report: Report) -> str:
+def render_markdown(report: Report, limit: int = 0) -> str:
+    """Render the report; ``limit`` caps the roles listed, 0 lists all of them.
+
+    Every new role is already marked as seen, so whatever is left out is not reported again.
+    """
     lines: list[str] = []
     if report.baselined:
         names = ", ".join(escape(n) for n in report.baselined)
         lines.append(f"Baseline recorded for: {names}. Existing roles are not reported.")
     if report.new:
         lines.append(f"**New remote roles ({len(report.new)})**")
-        lines += [_line(job) for job in report.new[:MAX_SHOWN]]
-        if len(report.new) > MAX_SHOWN:
-            lines.append(f"- \u2026 and {len(report.new) - MAX_SHOWN} more.")
+        shown = report.new[:limit] if limit else report.new
+        lines += [_line(job) for job in shown]
+        hidden = len(report.new) - len(shown)
+        if hidden:
+            lines.append(
+                f"- \u2026 and {hidden} more, not listed here and already marked as seen. "
+                "Use --limit 0 (the default) to list every new role."
+            )
     if report.errors:
         lines += ["", "**Partial coverage**"] + [f"- {escape(e)}" for e in report.errors]
     return "\n".join(lines).strip()

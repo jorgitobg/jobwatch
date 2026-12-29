@@ -55,9 +55,25 @@ def test_escape_special_characters() -> None:
     assert escape("a_b*c") == "a\\_b\\*c"
 
 
-def test_long_lists_are_truncated_deterministically() -> None:
-    text = render_markdown(report(*[job(id=str(i), title=f"T{i}") for i in range(15)]))
-    assert text.count("- **") == 12 and "and 3 more" in text and "T12" not in text
+def _jobs(count: int) -> list[Job]:
+    return [job(id=str(i), title=f"T{i}") for i in range(count)]
+
+
+def test_every_new_role_is_listed_by_default() -> None:
+    text = render_markdown(report(*_jobs(30)))
+    assert text.count("- **") == 30 and "T29" in text and "more" not in text
+
+
+def test_an_explicit_limit_truncates_and_says_what_happened_to_the_rest() -> None:
+    text = render_markdown(report(*_jobs(30)), limit=5)
+    assert text.count("- **") == 5 and "and 25 more" in text and "T5" not in text
+    assert "already marked as seen" in text and "--limit 0" in text
+
+
+@pytest.mark.parametrize("limit", [0, 30, 31])
+def test_a_limit_that_hides_nothing_adds_no_truncation_line(limit: int) -> None:
+    text = render_markdown(report(*_jobs(30)), limit=limit)
+    assert text.count("- **") == 30 and "more" not in text
 
 
 def test_errors_and_baseline_are_shown() -> None:

@@ -30,6 +30,16 @@ def _byte_cap(raw: str) -> int:
     return value
 
 
+def _limit(raw: str) -> int:
+    try:
+        value = int(raw)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{raw!r} is not an integer") from None
+    if value < 0:
+        raise argparse.ArgumentTypeError("must be 0 (all) or a positive number")
+    return value
+
+
 def main(argv: Sequence[str] | None = None, transport: Transport | None = None) -> int:
     parser = argparse.ArgumentParser(prog="jobwatch", description=__doc__)
     parser.add_argument("--config", type=Path, default=Path("sources.toml"))
@@ -50,6 +60,14 @@ def main(argv: Sequence[str] | None = None, transport: Transport | None = None) 
         metavar=f"1..{MAX_BYTES_LIMIT}",
         help=f"largest response accepted per source, in bytes (default {MAX_BYTES})",
     )
+    parser.add_argument(
+        "--limit",
+        type=_limit,
+        default=0,
+        metavar="N",
+        help="list at most N new roles in Markdown output (default 0 = all); "
+        "the rest are still marked as seen",
+    )
     args = parser.parse_args(argv)
     try:
         sources = load_config(args.config)
@@ -62,7 +80,7 @@ def main(argv: Sequence[str] | None = None, transport: Transport | None = None) 
         args.state,
         date.today(),
     )
-    output = render_json(report) if args.json else render_markdown(report)
+    output = render_json(report) if args.json else render_markdown(report, args.limit)
     if output:
         print(output)
     return 0 if report.answered > 0 else 3

@@ -21,7 +21,7 @@ jobwatch --config sources.toml       # first run records a baseline
 jobwatch --config sources.toml --json
 ```
 
-State defaults to `~/.local/state/jobwatch/state.json` (`--state` to change it). Exit codes: `0` ok, `2` unusable config, `3` no source answered.
+State defaults to `~/.local/state/jobwatch/state.json` (`--state` to change it). The Markdown report lists every new role; `--limit N` shortens it, but roles left out are already marked as seen and are not reported again (`--json` is never truncated). If your chat tool limits message length, keep that trade-off in mind. Exit codes: `0` ok, `2` unusable config, `3` no source answered.
 
 ## Demo output
 
