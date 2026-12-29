@@ -20,6 +20,12 @@ from jobwatch.transport import (
 DEFAULT_STATE = Path.home() / ".local" / "state" / "jobwatch" / "state.json"
 
 
+def _printable(text: str) -> str:
+    """Backslash-escape what stdout cannot encode: state is already saved, so printing must work."""
+    encoding = sys.stdout.encoding or "utf-8"
+    return text.encode(encoding, "backslashreplace").decode(encoding)
+
+
 def _byte_cap(raw: str) -> int:
     try:
         value = int(raw)
@@ -64,7 +70,7 @@ def main(argv: Sequence[str] | None = None, transport: Transport | None = None) 
     )
     output = render_json(report) if args.json else render_markdown(report)
     if output:
-        print(output)
+        print(_printable(output))
     return 0 if report.answered > 0 else 3
 
 
