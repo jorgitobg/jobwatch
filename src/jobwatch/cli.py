@@ -22,7 +22,7 @@ DEFAULT_STATE = Path.home() / ".local" / "state" / "jobwatch" / "state.json"
 
 def _printable(text: str) -> str:
     """Backslash-escape what stdout cannot encode: state is already saved, so printing must work."""
-    encoding = sys.stdout.encoding or "utf-8"
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
     return text.encode(encoding, "backslashreplace").decode(encoding)
 
 

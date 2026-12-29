@@ -41,3 +41,12 @@ def test_new_roles_are_reported_whatever_stdout_can_encode(
     stdout.flush()
     out = raw.getvalue().decode(encoding)
     assert "New remote roles (1)" in out and title in out
+
+
+def test_missing_stdout_does_not_crash(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "s.toml").write_text(TOML, encoding="utf-8")
+    args = ["--config", str(tmp_path / "s.toml"), "--state", str(tmp_path / "state.json")]
+    monkeypatch.setattr(sys, "stdout", None)
+    assert main(args, FakeTransport({"greenhouse": {"jobs": []}})) == 0
+
+    assert main(args, FakeTransport({"greenhouse": {"jobs": [JOB]}})) == 0
