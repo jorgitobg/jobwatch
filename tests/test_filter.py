@@ -8,7 +8,7 @@ import pytest
 
 from jobwatch.cli import main
 from jobwatch.config import ConfigError, parse_filter
-from jobwatch.filters import Filter
+from jobwatch.filters import Filter, normalize
 from jobwatch.model import Job
 from tests.helpers import FakeTransport
 
@@ -184,3 +184,8 @@ def test_the_commented_example_filter_is_valid() -> None:
     block = text[text.index("# [filter]") :]
     data = tomllib.loads("\n".join(line.removeprefix("# ") for line in block.splitlines()))
     assert parse_filter(data) is not None
+
+
+@pytest.mark.parametrize("separator", ["\u200b", "\ufeff"])
+def test_zero_width_separator_splits_words_like_the_report_does(separator: str) -> None:
+    assert normalize(f"Data{separator}Engineer") == "data engineer"

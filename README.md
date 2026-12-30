@@ -74,7 +74,7 @@ location_exclude = ["us only"]
 ```
 
 - Every key is optional. An include list keeps a role if **any** of its keywords matches; a missing or empty list does not restrict. Exclude wins over include, and title and location rules must both pass.
-- Matching ignores case and accents (`malaga` matches `Málaga`, and `ano` also matches `año`).
+- Matching ignores case and accents (`malaga` matches `Málaga`, and `ano` also matches `año`). Letters without a Unicode decomposition are not folded (`lodz` does not match `Łódź`, `kobenhavn` does not match `København`), so list the native spelling too.
 - Keywords match **whole words or phrases**, not substrings: `intern` does not match `Internal`, and also not `Interns` or `Internship`, so list each form. Punctuation is literal (`full stack` does not match `full-stack`), and a short keyword can still match next to punctuation (`c` matches `C++`).
 - **Filtering only affects the report.** Every id is still recorded as seen, so a hidden role is **not** reported later if you relax or remove the filter. The report says how many new roles were hidden (`filtered` in `--json`, present only when `[filter]` exists), even if none are left to list.
 - Unknown keys or wrong types inside `[filter]` exit `2`. A misspelled table name (`[filters]`) is ignored like any other unknown top-level table.

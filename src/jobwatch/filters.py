@@ -11,6 +11,8 @@ from jobwatch.model import Job
 
 def normalize(text: str) -> str:
     """Casefold, drop accents and invisible format characters, collapse whitespace."""
+    # The report shows these as a gap, so they must separate words here too.
+    text = text.replace("\u200b", " ").replace("\ufeff", " ")
     decomposed = unicodedata.normalize("NFKD", unicodedata.normalize("NFKD", text).casefold())
     kept = "".join(
         c for c in decomposed if not unicodedata.combining(c) and unicodedata.category(c) != "Cf"
