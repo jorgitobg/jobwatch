@@ -16,3 +16,12 @@ token = "sample-labs"
 name = "Demo Works"
 kind = "lever"
 token = "demo-works"
+
+# Optional: show only some of the new roles. Whole words, ignoring case and accents.
+# Exclude wins over include; title and location rules must both pass.
+# Hidden roles are still marked as seen: relaxing the filter does not bring them back.
+# [filter]
+# title_include = ["engineer", "developer"]
+# title_exclude = ["intern", "manager"]
+# location_include = ["europe", "spain", "emea"]
+# location_exclude = ["us only"]

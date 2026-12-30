@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import date
 from pathlib import Path
 
-from jobwatch.config import ConfigError, load_config
+from jobwatch.config import ConfigError, load_settings
 from jobwatch.radar import run_once
 from jobwatch.render import render_json, render_markdown
 from jobwatch.transport import (
@@ -52,7 +52,7 @@ def main(argv: Sequence[str] | None = None, transport: Transport | None = None) 
     )
     args = parser.parse_args(argv)
     try:
-        sources = load_config(args.config)
+        sources, keep = load_settings(args.config)
     except ConfigError as error:
         print(f"jobwatch: {error}", file=sys.stderr)
         return 2
@@ -61,6 +61,7 @@ def main(argv: Sequence[str] | None = None, transport: Transport | None = None) 
         transport or HttpTransport(max_attempts=args.max_attempts, max_bytes=args.max_bytes),
         args.state,
         date.today(),
+        keep,
     )
     output = render_json(report) if args.json else render_markdown(report)
     if output:

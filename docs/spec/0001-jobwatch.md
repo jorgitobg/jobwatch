@@ -29,5 +29,12 @@
 ### US7: Offline demo
 - Given no network, when `python -m jobwatch.demo` runs, then it shows baselining, a provider outage, new roles, hostile input and a corrupt state file, deterministically.
 
+### US8: Keyword filter
+- Given no `[filter]` table, then behaviour and output are unchanged.
+- Given `[filter]` with `title_include`, `title_exclude`, `location_include` or `location_exclude` (lists of at most 100 strings of 1-80 characters), then only new roles passing both the title and location rules are reported. Exclude wins over include; a missing or empty include list does not restrict.
+- Given a keyword, then it matches whole words or phrases, ignoring case, accents, invisible format characters and repeated whitespace.
+- Given a role hidden by the filter, then its id is recorded as seen, it is not reported later, and the report states how many were hidden.
+- Given an unknown key or wrong type in `[filter]`, then the CLI exits `2`.
+
 ## Non-goals
 Scraping search engines or career pages, ranking, applying, notification delivery, scheduling.
