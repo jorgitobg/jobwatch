@@ -5,6 +5,7 @@ from datetime import date
 from pathlib import Path
 
 from jobwatch.config import Source
+from jobwatch.filters import Filter
 from jobwatch.model import Job
 from jobwatch.sources import fetch_source
 from jobwatch.state import State, load_state, save_state, today_iso
@@ -18,6 +19,7 @@ class Report:
     baselined: tuple[str, ...]  # sources recorded silently for the first time this run
     errors: tuple[str, ...]  # "<source>: <reason>"; also warnings about state
     answered: int = 0  # how many sources answered this run
+    filtered: int | None = None  # new roles hidden by [filter]; None without a filter
 
 
 def scan(
@@ -67,7 +69,11 @@ def update(
 
 
 def run_once(
-    sources: tuple[Source, ...], transport: Transport, state_path: Path, today: date
+    sources: tuple[Source, ...],
+    transport: Transport,
+    state_path: Path,
+    today: date,
+    keep: Filter | None = None,
 ) -> Report:
     state, warning = load_state(state_path)
     results, errors = scan(sources, transport)
@@ -78,4 +84,16 @@ def run_once(
     if results:
         save_state(state_path, state)
     total = sum(len(jobs) for jobs in results.values())
-    return Report(tuple(new), total, tuple(baselined), tuple(errors), answered=len(results))
+    filtered = None
+    if keep is not None:  # applied after the state update, so hidden roles count as seen
+        shown = [job for job in new if keep.keeps(job)]
+        filtered = len(new) - len(shown)
+        new = shown
+    return Report(
+        tuple(new),
+        total,
+        tuple(baselined),
+        tuple(errors),
+        answered=len(results),
+        filtered=filtered,
+    )

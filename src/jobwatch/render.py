@@ -51,6 +51,12 @@ def render_markdown(report: Report) -> str:
     if report.baselined:
         names = ", ".join(escape(n) for n in report.baselined)
         lines.append(f"Baseline recorded for: {names}. Existing roles are not reported.")
+    if report.filtered:
+        noun = "role" if report.filtered == 1 else "roles"
+        lines.append(
+            f"{report.filtered} new {noun} hidden by [filter]; "
+            "marked as seen, so not reported later."
+        )
     if report.new:
         lines.append(f"**New remote roles ({len(report.new)})**")
         lines += [_line(job) for job in report.new[:MAX_SHOWN]]
@@ -68,4 +74,6 @@ def render_json(report: Report) -> str:
         "baselined": list(report.baselined),
         "errors": list(report.errors),
     }
+    if report.filtered is not None:
+        body["filtered"] = report.filtered
     return json.dumps(body, indent=2, sort_keys=True)

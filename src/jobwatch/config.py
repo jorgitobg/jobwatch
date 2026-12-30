@@ -7,10 +7,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal, cast
 
+from jobwatch.filters import Filter, normalize
+
 Kind = Literal["greenhouse", "ashby", "lever"]
 KINDS: tuple[Kind, ...] = ("greenhouse", "ashby", "lever")
 TOKEN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 MAX_SOURCES = 50
+FILTER_KEYS = ("title_include", "title_exclude", "location_include", "location_exclude")
+MAX_KEYWORDS = 100
+MAX_KEYWORD_LENGTH = 80
 
 
 class ConfigError(ValueError):
@@ -55,11 +60,47 @@ def parse_config(data: Mapping[str, object]) -> tuple[Source, ...]:
     return tuple(sources)
 
 
+def _keywords(key: str, value: object) -> tuple[str, ...]:
+    problem = (
+        f"filter.{key} must be a list of at most {MAX_KEYWORDS} strings "
+        f"of 1-{MAX_KEYWORD_LENGTH} characters"
+    )
+    if not isinstance(value, list):
+        raise ConfigError(problem)
+    words = cast(list[object], value)
+    if len(words) > MAX_KEYWORDS:
+        raise ConfigError(problem)
+    result: list[str] = []
+    for word in words:
+        if not isinstance(word, str) or len(word) > MAX_KEYWORD_LENGTH or not normalize(word):
+            raise ConfigError(problem)
+        result.append(normalize(word))
+    return tuple(result)
+
+
+def parse_filter(data: Mapping[str, object]) -> Filter | None:
+    """Return the optional [filter] table, or None if the config has none."""
+    if "filter" not in data:
+        return None
+    raw = data["filter"]
+    if not isinstance(raw, dict):
+        raise ConfigError("filter must be a table")
+    table = cast(dict[str, object], raw)
+    unknown = sorted(set(table) - set(FILTER_KEYS))
+    if unknown:
+        raise ConfigError(f"filter has unknown keys: {', '.join(unknown)}")
+    return Filter(**{key: _keywords(key, value) for key, value in table.items()})
+
+
 def load_config(path: Path) -> tuple[Source, ...]:
+    return load_settings(path)[0]
+
+
+def load_settings(path: Path) -> tuple[tuple[Source, ...], Filter | None]:
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except OSError as error:
         raise ConfigError(f"cannot read config file: {type(error).__name__}") from error
     except tomllib.TOMLDecodeError as error:
         raise ConfigError("config is not valid TOML") from error
-    return parse_config(data)
+    return parse_config(data), parse_filter(data)

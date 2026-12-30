@@ -2,7 +2,7 @@
 
 A small command-line tool that reports **newly published remote roles** from public job-board APIs (Greenhouse, Ashby, Lever). It treats the parts that usually break a "scrape and notify" script as the actual work: a source that is down, state that gets corrupted, and job titles that are untrusted input.
 
-**What it is today (v0.1):** standard-library only (no runtime dependencies), three provider adapters, a strict TOML config, durable state with atomic writes, and Markdown or JSON output. The offline demo uses synthetic data and needs no network.
+**What it is today (v0.1):** standard-library only (no runtime dependencies), three provider adapters, a strict TOML config, optional keyword filters, durable state with atomic writes, and Markdown or JSON output. The offline demo uses synthetic data and needs no network.
 
 **What it is not:** it does not scrape search engines or career pages, rank or score roles, apply for you, or send notifications (pipe the output to whatever you use). It reports what the providers list; it says nothing about quality or whether a role is still open.
 
@@ -61,6 +61,24 @@ Baseline recorded for: Example Co, Sample Labs, Demo Works. Existing roles are n
 corrupt copy kept: True
 ```
 
+## Filtering
+
+Add an optional `[filter]` table to the config (see `sources.example.toml`) to shorten the report:
+
+```toml
+[filter]
+title_include = ["engineer", "developer"]
+title_exclude = ["intern", "manager"]
+location_include = ["europe", "spain", "emea"]
+location_exclude = ["us only"]
+```
+
+- Every key is optional. An include list keeps a role if **any** of its keywords matches; a missing or empty list does not restrict. Exclude wins over include, and title and location rules must both pass.
+- Matching ignores case and accents (`malaga` matches `Málaga`, and `ano` also matches `año`).
+- Keywords match **whole words or phrases**, not substrings: `intern` does not match `Internal`, and also not `Interns` or `Internship`, so list each form. Punctuation is literal (`full stack` does not match `full-stack`), and a short keyword can still match next to punctuation (`c` matches `C++`).
+- **Filtering only affects the report.** Every id is still recorded as seen, so a hidden role is **not** reported later if you relax or remove the filter. The report says how many new roles were hidden (`filtered` in `--json`, present only when `[filter]` exists), even if none are left to list.
+- Unknown keys or wrong types inside `[filter]` exit `2`. A misspelled table name (`[filters]`) is ignored like any other unknown top-level table.
+
 ## Design
 
 - **A source is baselined only after it answers once.** If a provider is down on the first run and up on the second, its existing roles are recorded silently instead of being reported as "new".
@@ -87,6 +105,7 @@ The tests use fake transports. As a one-off check on 2026-11-05 (not part of CI,
 ## Layout
 
 - `src/jobwatch/config.py`: strict TOML config
+- `src/jobwatch/filters.py`: title and location keyword filter
 - `src/jobwatch/sources.py`: URL templates and per-provider parsers
 - `src/jobwatch/transport.py`: bounded HTTPS transport behind a `Transport` port
 - `src/jobwatch/state.py`: versioned state, atomic writes, corrupt-file handling
