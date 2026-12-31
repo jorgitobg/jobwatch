@@ -211,3 +211,13 @@ def test_lone_surrogates_never_break_output(
         assert "no valid link" in out
     state = json.loads((tmp_path / "state.json").read_text(encoding="utf-8"))
     assert list(state["seen"]) == ["lever:a:l-\\ud800"]
+
+
+def test_non_utf8_config_exits_2_with_one_line_naming_the_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "latin1.toml"
+    path.write_bytes('[[source]]\nname = "Canción"\n'.encode("latin-1"))
+    assert main(["--config", str(path)]) == 2
+    err = capsys.readouterr().err
+    assert err == "jobwatch: config file latin1.toml is not valid UTF-8\n"
