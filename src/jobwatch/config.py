@@ -101,6 +101,8 @@ def load_settings(path: Path) -> tuple[tuple[Source, ...], Filter | None]:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except OSError as error:
         raise ConfigError(f"cannot read config file: {type(error).__name__}") from error
+    except UnicodeDecodeError as error:
+        raise ConfigError(f"config file {path.name} is not valid UTF-8") from error
     except tomllib.TOMLDecodeError as error:
         raise ConfigError("config is not valid TOML") from error
     return parse_config(data), parse_filter(data)
